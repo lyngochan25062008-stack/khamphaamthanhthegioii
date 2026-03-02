@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Khám phá âm thanh thế giới</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #ffd6e7, #c1f0ff, #fff9c4);
+            color: #333;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .music-background {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            opacity: 0.1;
+            background-image: 
+                radial-gradient(circle at 10% 20%, rgba(255, 200, 200, 0.3) 0%, transparent 20%),
+                radial-gradient(circle at 90% 80%, rgba(200, 220, 255, 0.3) 0%, transparent 20%),
+                radial-gradient(circle at 50% 50%, rgba(255, 255, 200, 0.3) 0%, transparent 30%);
+            animation: float 20s infinite alternate ease-in-out;
+        }
+
+        @keyframes float {
+            0% { transform: translate(0, 0) rotate(0deg); }
+            100% { transform: translate(30px, 30px) rotate(2deg); }
+        }
+
+        @keyframes pulse {
+            0% { opacity: 0.7; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.05); }
+            100% { opacity: 0.7; transform: scale(1); }
+        }
+
+        .note {
+            position: absolute;
+            font-size: 24px;
+            color: rgba(255, 107, 129, 0.6);
+            animation: float-note 15s infinite linear;
+            z-index: -1;
+        }
+
+        @keyframes float-note {
+            0% { transform: translateY(100vh) rotate(0deg); opacity: 0; }
+            10% { opacity: 0.7; }
+            90% { opacity: 0.7; }
+            100% { transform: translateY(-100px) rotate(360deg); opacity: 0; }
+        }
+
+        header {
+            background: linear-gradient(135deg, rgba(255, 182, 193, 0.95), rgba(173, 216, 230, 0.95));
+            color: #5a3d5c;
+            padding: 1.5rem 2rem;
+            text-align: center;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            position: relative;
+            border-bottom: 3px solid #ffb6c1;
+        }
+
+        .logo {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .logo i {
+            font-size: 3rem;
+            color: #ff6b81;
+            animation: pulse 2s infinite;
+        }
+
+        .logo h1 {
+            font-size: 2.5rem;
+            background: linear-gradient(90deg, #ff6b81, #6c5ce7, #00cec9);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .tagline {
+            font-size: 1.2rem;
+            color: #636e72;
+            font-style: italic;
+            margin-top: 5px;
+        }
+
+        .search-container {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+        }
+
+        .search-box {
+            display: flex;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 25px;
+            overflow: hidden;
+            padding: 8px 20px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            border: 2px solid #ffd166;
+        }
+
+        .search-box input {
+            border: none;
+            padding: 8px 15px;
+            outline: none;
+            width: 250px;
+            background: transparent;
+            font-size: 1rem;
+        }
+
+        .search-box button {
+            background: none;
+            border: none;
+            color: #6c5ce7;
+            cursor: pointer;
+            font-size: 1.2rem;
+            transition: transform 0.3s;
+        }
+
+        .search-box button:hover {
+            transform: scale(1.2);
+        }
+
+        .main-container {
+            padding: 20px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .map-section {
+            background: white;
+            border-radius: 20px;
+            padding: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+            margin-bottom: 30px;
+            border: 2px solid #a8e6cf;
+            position: relative;
+            height: 600px;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+            border-radius: 15px;
+            z-index: 1;
+        }
+
+        .legend {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 12px 15px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            z-index: 1000;
+            max-width: 180px;
+            border: 1px solid #ffd166;
+        }
+
+        .legend h4 {
+            margin-bottom: 8px;
+            color: #2d3436;
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 6px;
+            font-size: 0.8rem;
+        }
+
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            margin-right: 8px;
+            border: 1px solid rgba(0,0,0,0.1);
+        }
+
+        .music-high { background-color: #ff9ff3; }
+        .music-medium { background-color: #54a0ff; }
+        .music-low { background-color: #00d2d3; }
+
+        .intro-section {
+            background: linear-gradient(135deg, #ffd6e7, #c1f0ff);
+            border-radius: 20px;
+            padding: 30px;
+            margin-bottom: 40px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+            border: 2px solid #ffd166;
+        }
+
+        .intro-section h2 {
+            color: #6c5ce7;
+            margin-bottom: 20px;
+            font-size: 2rem;
+            text-align: center;
+            border-bottom: 2px solid #a8e6cf;
+            padding-bottom: 10px;
+        }
+
+        .intro-content {
+            font-size: 1.1rem;
+            line-height: 1.8;
+            color: #2d3436;
+            text-align: justify;
+        }
+
+        .intro-content p {
+            margin-bottom: 15px;
+        }
+
+        .countries-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 25px;
+            margin-bottom: 50px;
+        }
+
+        .country-card {
+            background: white;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+            border: 2px solid transparent;
+        }
+
+        .country-card:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.15);
+            border-color: #ff6b81;
+        }
+
+        .country-flag-container {
+            height: 150px;
+            overflow: hidden;
+        }
+
+        .country-flag {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.5s;
+        }
+
+        .country-card:hover .country-flag {
+            transform: scale(1.1);
+        }
+
+        .country-info {
+            padding: 20px;
+        }
+
+        .country-name {
+            font-size: 1.3rem;
+            color: #2d3436;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .country-name i {
+            color: #ff6b81;
+        }
+
+        .country-desc {
+            font-size: 0.95rem;
+            color: #636e72;
+            line-height: 1.6;
+            margin-bottom: 15px;
+        }
+
+        .country-link {
+            display: inline-block;
+            background: linear-gradient(135deg, #6c5ce7, #00cec9);
+            color: white;
+            padding: 8px 15px;
+            border-radius: 20px;
+            text-decoration: none;
+            font-weight: 500;
+            transition: all 0.3s;
+        }
+
+        .country-link:hover {
+            background: linear-gradient(135deg, #00cec9, #6c5ce7);
+            transform: translateY(-2px);
+        }
+
+        .sitemap {
+            background: linear-gradient(135deg, #a8e6cf, #ffd3b6);
+            border-radius: 20px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+            border: 2px solid #ffaaa5;
+        }
+
+        .sitemap h2 {
+            color: #2d3436;
+            margin-bottom: 20px;
+            text-align: center;
+            font-size: 1.8rem;
+        }
+
+        .sitemap-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 20px;
+        }
+
+        .sitemap-category h3 {
+            color: #6c5ce7;
+            margin-bottom: 10px;
+            font-size: 1.2rem;
+            border-bottom: 1px solid #ffd166;
+            padding-bottom: 5px;
+        }
+
+        .sitemap-category ul {
+            list-style: none;
+        }
+
+        .sitemap-category li {
+            margin-bottom: 8px;
+        }
+
+        .sitemap-category a {
+            color: #2d3436;
+            text-decoration: none;
+            transition: color 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .sitemap-category a:hover {
+            color: #ff6b81;
+        }
+
+        .sitemap-category a i {
+            font-size: 0.8rem;
+        }
+
+        footer {
+            background: linear-gradient(135deg, #2d3436, #636e72);
+            color: white;
+            padding: 30px;
+            border-radius: 20px 20px 0 0;
+            text-align: center;
+        }
+
+        .footer-content {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .footer-links {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin: 20px 0;
+            flex-wrap: wrap;
+        }
+
+        .footer-links a {
+            color: #ffd166;
+            text-decoration: none;
+            transition: color 0.3s;
+        }
+
+        .footer-links a:hover {
+            color: #ff6b81;
+        }
+
+        .copyright {
+            margin-top: 20px;
+            font-size: 0.9rem;
+            color: #b2bec3;
+        }
+
+        /* Popup styling */
+        .leaflet-popup-content-wrapper {
+            border-radius: 15px;
+            background: linear-gradient(135deg, #ffd6e7, #c1f0ff);
+            border: 2px solid #ffd166;
+        }
+
+        .leaflet-popup-content {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-size: 1rem;
+        }
+
+        .leaflet-popup-content h3 {
+            color: #6c5ce7;
+            margin-bottom: 5px;
+        }
+
+        .leaflet-popup-content p {
+            color: #2d3436;
+            margin-bottom: 10px;
+        }
+
+        .popup-link {
+            display: inline-block;
+            background: linear-gradient(135deg, #6c5ce7, #00cec9);
+            color: white;
+            padding: 5px 10px;
+            border-radius: 15px;
+            text-decoration: none;
+            font-size: 0.9rem;
+            transition: all 0.3s;
+        }
+
+        .popup-link:hover {
+            background: linear-gradient(135deg, #00cec9, #6c5ce7);
+            transform: scale(1.05);
+        }
+
+        @media (max-width: 1024px) {
+            .search-container {
+                position: relative;
+                top: 0;
+                right: 0;
+                margin: 15px auto;
+                width: 90%;
+            }
+            
+            .search-box {
+                width: 100%;
+            }
+            
+            .search-box input {
+                width: 100%;
+            }
+            
+            .map-section {
+                height: 500px;
+            }
+            
+            .countries-grid {
+                grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            }
+        }
+
+        @media (max-width: 768px) {
+            header {
+                padding: 1rem;
+            }
+            
+            .logo h1 {
+                font-size: 1.8rem;
+            }
+            
+            .tagline {
+                font-size: 1rem;
+            }
+            
+            .map-section {
+                height: 400px;
+                padding: 10px;
+            }
+            
+            .intro-section {
+                padding: 20px;
+            }
+            
+            .intro-section h2 {
+                font-size: 1.5rem;
+            }
+            
+            .intro-content {
+                font-size: 1rem;
+            }
+            
+            .countries-grid {
+                grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+                gap: 15px;
+            }
+            
+            .sitemap-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .footer-links {
+                flex-direction: column;
+                gap: 15px;
+            }
+            
+            .legend {
+                max-width: 150px;
+                padding: 8px 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="music-background"></div>
+    
+    <!-- Floating music notes -->
+    <div class="note" style="left: 10%; animation-delay: 0s;">♪</div>
+    <div class="note" style="left: 30%; animation-delay: 2s;">♫</div>
+    <div class="note" style="left: 50%; animation-delay: 4s;">♬</div>
+    <div class="note" style="left: 70%; animation-delay: 6s;">♪</div>
+    <div class="note" style="left: 90%; animation-delay: 8s;">♫</div>
+    
+    <header>
+        <div class="logo">
+            <i class="fas fa-globe-americas"></i>
+            <div>
+                <h1>Khám phá âm thanh thế giới - Văn hóa còn thì dân tộc còn</h1>
+                <p class="tagline">Khám phá vũ trụ âm nhạc đa sắc màu từ khắp nơi trên thế giới</p>
+            </div>
+        </div>
+    </header>
+
+    <div class="main-container">
+        <!-- Search Box -->
+        <div class="search-container">
+            <div class="search-box">
+                <input type="text" id="search-country" placeholder="Tìm kiếm quốc gia... (Ví dụ: Vietnam, Japan, France)">
+                <button id="search-btn"><i class="fas fa-search"></i></button>
+            </div>
+        </div>
+
+        <!-- Map Section -->
+        <div class="map-section">
+            <div id="map"></div>
+            
+            <!-- Legend -->
+            <div class="legend">
+                <h4>Mật độ Âm nhạc</h4>
+                <div class="legend-item">
+                    <div class="legend-color music-high"></div>
+                    <span>Đa dạng cao</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color music-medium"></div>
+                    <span>Đa dạng trung bình</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color music-low"></div>
+                    <span>Đa dạng thấp</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Introduction Section -->
+        <div class="intro-section">
+            <h2>Khám phá Âm thanh Thế giới</h2>
+            <div class="intro-content">
+                <p>Âm nhạc là ngôn ngữ chung của nhân loại, vượt qua mọi ranh giới địa lý, văn hóa và ngôn ngữ. Mỗi quốc gia, mỗi dân tộc đều mang trong mình một kho tàng âm nhạc độc đáo, phản ánh lịch sử, tâm hồn và bản sắc riêng biệt.</p>
+                
+                <p>Từ những giai điệu dân ca mộc mạc của làng quê Việt Nam đến những bản giao hưởng hùng tráng của châu Âu, từ nhịp điệu samba sôi động của Brazil đến những làn điệu bolero trữ tình của Mexico, thế giới âm nhạc vô cùng phong phú và đa dạng. Mỗi nền văn hóa âm nhạc không chỉ là giải trí mà còn là phương tiện ghi chép lịch sử, truyền tải giá trị văn hóa và kết nối cộng đồng.</p>
+                
+                <p>Trang web "Khám phá âm thanh thế giới" được tạo ra với mong muốn đưa bạn vào hành trình khám phá âm nhạc toàn cầu. Bạn có thể bấm vào bất kỳ quốc gia nào trên bản đồ để khám phá những nét đặc sắc trong âm nhạc của đất nước đó, từ các thể loại âm nhạc truyền thống, nhạc cụ độc đáo, đến những nghệ sĩ tiêu biểu và tác phẩm đại diện.</p>
+                
+                <p>Hãy cùng chúng tôi mở rộng tầm mắt và tâm hồn để đón nhận những âm thanh mới lạ, những giai điệu đẹp đẽ từ khắp năm châu. Mỗi nốt nhạc đều kể một câu chuyện, mỗi giai điệu đều mang một phần hồn của dân tộc, và giờ đây, bạn có thể khám phá tất cả chỉ với một cú nhấp chuột!</p>
+            </div>
+        </div>
+
+        <!-- Countries Grid -->
+        <div class="countries-grid">
+            <!-- Vietnam -->
+            <div class="country-card">
+                <div class="country-flag-container">
+                    <img class="country-flag" src="https://flagcdn.com/w640/vn.png" alt="Vietnam Flag">
+                </div>
+                <div class="country-info">
+                    <h3 class="country-name"><i class="fas fa-music"></i> Vietnam</h3>
+                    <p class="country-desc">Âm nhạc Việt Nam đa dạng từ dân ca quan họ, nhạc cung đình Huế, đến nhạc trẻ đương đại. Nhạc cụ truyền thống như đàn bầu, đàn tranh tạo nên âm sắc độc đáo.</p>
+                    <a href="https://lyngochan25062008-stack.github.io/Vietnam/" class="country-link" target="_blank">Khám phá âm nhạc Việt Nam</a>
+                </div>
+            </div>
+
+            <!-- China -->
+            <div class="country-card">
+                <div class="country-flag-container">
+                    <img class="country-flag" src="https://flagcdn.com/w640/cn.png" alt="China Flag">
+                </div>
+                <div class="country-info">
+                    <h3 class="country-name"><i class="fas fa-music"></i> China</h3>
+                    <p class="country-desc">Âm nhạc Trung Hoa với lịch sử 5000 năm, nổi bật với nhạc cụ cổ như đàn tỳ bà, sáo trúc, và các thể loại từ kinh kịch đến nhạc pop hiện đại.</p>
+                    <a href="https://lyngochan25062008-stack.github.io/China/" class="country-link" target="_blank">Khám phá âm nhạc Trung Quốc</a>
+                </div>
+            </div>
+
+            <!-- South Korea -->
+            <div class="country-card">
+                <div class="country-flag-container">
+                    <img class="country-flag" src="https://flagcdn.com/w640/kr.png" alt="South Korea Flag">
+                </div>
+                <div class="country-info">
+                    <h3 class="country-name"><i class="fas fa-music"></i> South Korea</h3>
+                    <p class="country-desc">Hàn Quốc nổi tiếng với làn sóng K-pop toàn cầu, cùng âm nhạc truyền thống như pansori và nhạc cụ gayageum, janggu độc đáo.</p>
+                    <a href="https://lyngochan25062008-stack.github.io/Korea/" class="country-link" target="_blank">Khám phá âm nhạc Hàn Quốc</a>
+                </div>
+            </div>
+
+            <!-- Japan -->
+            <div class="country-card">
+                <div class="country-flag-container">
+                    <img class="country-flag" src="https://flagcdn.com/w640/jp.png" alt="Japan Flag">
+                </div>
+                <div class="country-info">
+                    <h3 class="country-name"><i class="fas fa-music"></i> Japan</h3>
+                    <p class="country-desc">Âm nhạc Nhật Bản kết hợp giữa truyền thống (gagaku, enka) và hiện đại (J-pop, nhạc game). Nhạc cụ như koto, shamisen, shakuhachi tạo âm thanh độc đáo.</p>
+                    <a href="LINK_NHẬT_BẢN_ÂM_NHẠC" class="country-link" target="_blank">Khám phá âm nhạc Nhật Bản</a>
+                </div>
+            </div>
+
+            <!-- United Kingdom -->
+            <div class="country-card">
+                <div class="country-flag-container">
+                    <img class="country-flag" src="https://flagcdn.com/w640/gb.png" alt="UK Flag">
+                </div>
+                <div class="country-info">
+                    <h3 class="country-name"><i class="fas fa-music"></i> United Kingdom</h3>
+                    <p class="country-desc">Vương quốc Anh là cái nôi của nhiều thể loại nhạc ảnh hưởng toàn cầu như rock, pop, và điện tử với các ban nhạc huyền thoại The Beatles, Queen, và nhiều nghệ sĩ đương đại.</p>
+                    <a href="LINK_ANH_ÂM_NHẠC" class="country-link" target="_blank">Khám phá âm nhạc Anh</a>
+                </div>
+            </div>
+
+            <!-- Switzerland -->
+            <div class="country-card">
+                <div class="country-flag-container">
+                    <img class="country-flag" src="https://flagcdn.com/w640/ch.png" alt="Switzerland Flag">
+                </div>
+                <div class="country-info">
+                    <h3 class="country-name"><i class="fas fa-music"></i> Switzerland</h3>
+                    <p class="country-desc">Thụy Sĩ có nền âm nhạc đa dạng với ảnh hưởng từ Đức, Pháp, Ý. Âm nhạc dân gian với alphorn độc đáo và các lễ hội âm nhạc quốc tế nổi tiếng.</p>
+                    <a href="LINK_THỤY_SĨ_ÂM_NHẠC" class="country-link" target="_blank">Khám phá âm nhạc Thụy Sĩ</a>
+                </div>
+            </div>
+
+            <!-- Italy -->
+            <div class="country-card">
+                <div class="country-flag-container">
+                    <img class="country-flag" src="https://flagcdn.com/w640/it.png" alt="Italy Flag">
+                </div>
+                <div class="country-info">
+                    <h3 class="country-name"><i class="fas fa-music"></i> Italy</h3>
+                    <p class="country-desc">Ý là quê hương của opera, với các nhà soạn nhạc vĩ đại như Verdi, Puccini. Âm nhạc dân gian vùng miền và nhạc pop hiện đại cũng rất phát triển.</p>
+                    <a href="LINK_Ý_ÂM_NHẠC" class="country-link" target="_blank">Khám phá âm nhạc Ý</a>
+                </div>
+            </div>
+
+            <!-- Canada -->
+            <div class="country-card">
+                <div class="country-flag-container">
+                    <img class="country-flag" src="https://flagcdn.com/w640/ca.png" alt="Canada Flag">
+                </div>
+                <div class="country-info">
+                    <h3 class="country-name"><i class="fas fa-music"></i> Canada</h3>
+                    <p class="country-desc">Canada có nền âm nhạc đa văn hóa với ảnh hưởng từ Pháp, Anh và bản địa. Nổi tiếng với các nghệ sĩ quốc tế như Céline Dion, Drake, và các lễ hội âm nhạc lớn.</p>
+                    <a href="LINK_CANADA_ÂM_NHẠC" class="country-link" target="_blank">Khám phá âm nhạc Canada</a>
+                </div>
+            </div>
+
+            <!-- France -->
+            <div class="country-card">
+                <div class="country-flag-container">
+                    <img class="country-flag" src="https://flagcdn.com/w640/fr.png" alt="France Flag">
+                </div>
+                <div class="country-info">
+                    <h3 class="country-name"><i class="fas fa-music"></i> France</h3>
+                    <p class="country-desc">Pháp nổi tiếng với nhạc phim, chanson française và điện tử. Các nhạc sĩ như Édith Piaf, Daft Punk đã đóng góp lớn cho âm nhạc thế giới.</p>
+                    <a href="LINK_PHÁP_ÂM_NHẠC" class="country-link" target="_blank">Khám phá âm nhạc Pháp</a>
+                </div>
+            </div>
+
+            <!-- Russia -->
+            <div class="country-card">
+                <div class="country-flag-container">
+                    <img class="country-flag" src="https://flagcdn.com/w640/ru.png" alt="Russia Flag">
+                </div>
+                <div class="country-info">
+                    <h3 class="country-name"><i class="fas fa-music"></i> Russia</h3>
+                    <p class="country-desc">Âm nhạc Nga với các nhà soạn nhạc cổ điển vĩ đại như Tchaikovsky, Stravinsky. Dân ca Nga và nhạc balalaika mang đậm bản sắc dân tộc.</p>
+                    <a href="LINK_NGA_ÂM_NHẠC" class="country-link" target="_blank">Khám phá âm nhạc Nga</a>
+                </div>
+            </div>
+
+            <!-- USA -->
+            <div class="country-card">
+                <div class="country-flag-container">
+                    <img class="country-flag" src="https://flagcdn.com/w640/us.png" alt="USA Flag">
+                </div>
+                <div class="country-info">
+                    <h3 class="country-name"><i class="fas fa-music"></i> United States</h3>
+                    <p class="country-desc">Mỹ là cái nôi của jazz, blues, rock, hip-hop và nhiều thể loại âm nhạc ảnh hưởng toàn cầu. Các thành phố như Nashville, New Orleans, Detroit có truyền thống âm nhạc đặc trưng.</p>
+                    <a href="LINK_MỸ_ÂM_NHẠC" class="country-link" target="_blank">Khám phá âm nhạc Mỹ</a>
+                </div>
+            </div>
+
+            <!-- Thailand -->
+            <div class="country-card">
+                <div class="country-flag-container">
+                    <img class="country-flag" src="https://flagcdn.com/w640/th.png" alt="Thailand Flag">
+                </div>
+                <div class="country-info">
+                    <h3 class="country-name"><i class="fas fa-music"></i> Thailand</h3>
+                    <p class="country-desc">Âm nhạc Thái Lan kết hợp ảnh hưởng từ Ấn Độ, Trung Quốc và bản địa. Nhạc cụ truyền thống như ranat, khim và nhạc pop Thái (T-pop) rất phổ biến.</p>
+                    <a href="LINK_THÁI_LAN_ÂM_NHẠC" class="country-link" target="_blank">Khám phá âm nhạc Thái Lan</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sitemap -->
+        <div class="sitemap">
+            <h2>Sơ đồ trang web</h2>
+            <div class="sitemap-grid">
+                <div class="sitemap-category">
+                    <h3>Khám phá theo Khu vực</h3>
+                    <ul>
+                        <li><a href="#"><i class="fas fa-chevron-right"></i> Châu Á</a></li>
+                        <li><a href="#"><i class="fas fa-chevron-right"></i> Châu Âu</a></li>
+                        <li><a href="#"><i class="fas fa-chevron-right"></i> Bắc Mỹ</a></li>
+                        <li><a href="#"><i class="fas fa-chevron-right"></i> Nam Mỹ</a></li>
+                        <li><a href="#"><i class="fas fa-chevron-right"></i> Châu Phi</a></li>
+                        <li><a href="#"><i class="fas fa-chevron-right"></i> Châu Úc</a></li>
+                    </ul>
+                </div>
+                
+                <div class="sitemap-category">
+                    <h3>Thể loại Âm nhạc</h3>
+                    <ul>
+                        <li><a href="#"><i class="fas fa-chevron-right"></i> Nhạc Cổ điển</a></li>
+                        <li><a href="#"><i class="fas fa-chevron-right"></i> Nhạc Dân gian</a></li>
+                        <li><a href="#"><i class="fas fa-chevron-right"></i> Nhạc Pop & Đương đại</a></li>
+                        <li><a href="#"><i class="fas fa-chevron-right"></i> Nhạc Truyền thống</a></li>
+                        <li><a href="#"><i class="fas fa-chevron-right"></i> Nhạc Lễ hội</a></li>
+                        <li><a href="#"><i class="fas fa-chevron-right"></i> Nhạc Tôn giáo</a></li>
+                    </ul>
+                </div>
+                
+                <div class="sitemap-category">
+                    <h3>Công cụ Khám phá</h3>
+                    <ul>
+                        <li><a href="#"><i class="fas fa-chevron-right"></i> Bản đồ Tương tác</a></li>
+                        <li><a href="#"><i class="fas fa-chevron-right"></i> Tìm kiếm Quốc gia</a></li>
+                        <li><a href="#"><i class="fas fa-chevron-right"></i> So sánh Âm nhạc</a></li>
+                        <li><a href="#"><i class="fas fa-chevron-right"></i> Hành trình Âm nhạc</a></li>
+                        <li><a href="#"><i class="fas fa-chevron-right"></i> Phòng thí nghiệm Pha trộn</a></li>
+                        <li><a href="#"><i class="fas fa-chevron-right"></i> Thử thách Tai nghe</a></li>
+                    </ul>
+                </div>
+                
+                <div class="sitemap-category">
+                    <h3>Tài nguyên</h3>
+                    <ul>
+                        <li><a href="#"><i class="fas fa-chevron-right"></i> Giới thiệu</a></li>
+                        <li><a href="#"><i class="fas fa-chevron-right"></i> Hướng dẫn Sử dụng</a></li>
+                        <li><a href="#"><i class="fas fa-chevron-right"></i> Đóng góp Dữ liệu</a></li>
+                        <li><a href="#"><i class="fas fa-chevron-right"></i> Liên hệ</a></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        <div class="footer-content">
+            <p>Phám phá âm thanh thế giới - Nơi âm nhạc dẫn đến trái tim bạn</p>
+            <div class="footer-links">
+                <a href="#"><i class="fas fa-info-circle"></i> Giới thiệu</a>
+                <a href="#"><i class="fas fa-envelope"></i> Liên hệ</a>
+                <a href="#"><i class="fas fa-shield-alt"></i> Chính sách</a>
+                <a href="#"><i class="fas fa-question-circle"></i> Trợ giúp</a>
+            </div>
+            <div class="copyright">
+                © Khám phá âm thanh thế giới.<br>
+                Liên hệ: Khamphaamthanhthegioi@gmail.com<br>
+                Địa chỉ: Thành Phố Hồ Chí Minh, Việt Nam<br>
+                Hotline: 1900 1234<br>
+            </div>
+        </div>
+    </footer>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // Khởi tạo bản đồ
+        const map = L.map('map', {
+            center: [20, 0],
+            zoom: 2,
+            minZoom: 2,
+            maxZoom: 6
+        });
+
+        // Thêm tile layer cho bản đồ với màu pastel
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+            attribution: '© OpenStreetMap contributors, © CARTO',
+            maxZoom: 6,
+            subdomains: 'abcd'
+        }).addTo(map);
+
+        // Dữ liệu quốc gia với link - BẠN CÓ THỂ THAY THẾ CÁC LINK NÀY
+        const countryData = {
+            "VN": {
+                name: "Vietnam",
+                position: [16, 108],
+                density: "high",
+                link: "https://lyngochan25062008-stack.github.io/Vietnam/" // THAY THẾ LINK Ở ĐÂY
+            },
+            "CN": {
+                name: "China",
+                position: [35, 105],
+                density: "high",
+                link: "https://lyngochan25062008-stack.github.io/China/"
+            },
+            "KR": {
+                name: "South Korea",
+                position: [37, 128],
+                density: "high",
+                link: "https://lyngochan25062008-stack.github.io/Korea/"
+            },
+            "JP": {
+                name: "Japan",
+                position: [36, 138],
+                density: "high",
+                link: "LINK_NHẬT_BẢN_ÂM_NHẠC"
+            },
+            "GB": {
+                name: "United Kingdom",
+                position: [55, -3],
+                density: "high",
+                link: "LINK_ANH_ÂM_NHẠC"
+            },
+            "CH": {
+                name: "Switzerland",
+                position: [47, 8],
+                density: "medium",
+                link: "LINK_THỤY_SĨ_ÂM_NHẠC"
+            },
+            "IT": {
+                name: "Italy",
+                position: [42, 12],
+                density: "high",
+                link: "LINK_Ý_ÂM_NHẠC"
+            },
+            "CA": {
+                name: "Canada",
+                position: [60, -100],
+                density: "medium",
+                link: "LINK_CANADA_ÂM_NHẠC"
+            },
+            "FR": {
+                name: "France",
+                position: [46, 2],
+                density: "high",
+                link: "LINK_PHÁP_ÂM_NHẠC"
+            },
+            "RU": {
+                name: "Russia",
+                position: [60, 100],
+                density: "medium",
+                link: "LINK_NGA_ÂM_NHẠC"
+            },
+            "US": {
+                name: "United States",
+                position: [40, -100],
+                density: "high",
+                link: "LINK_MỸ_ÂM_NHẠC"
+            },
+            "TH": {
+                name: "Thailand",
+                position: [15, 100],
+                density: "medium",
+                link: "LINK_THÁI_LAN_ÂM_NHẠC"
+            }
+        };
+
+        // Hàm lấy màu theo mật độ
+        function getColorByDensity(density) {
+            switch(density) {
+                case 'high': return '#ff9ff3';
+                case 'medium': return '#54a0ff';
+                case 'low': return '#00d2d3';
+                default: return '#718093';
+            }
+        }
+
+        // Thêm các quốc gia lên bản đồ
+        const markers = {};
+        
+        Object.keys(countryData).forEach(code => {
+            const country = countryData[code];
+            
+            // Tạo marker với màu sắc theo mật độ
+            const marker = L.circleMarker(country.position, {
+                radius: 15,
+                fillColor: getColorByDensity(country.density),
+                color: '#2d3436',
+                weight: 2,
+                opacity: 0.8,
+                fillOpacity: 0.7
+            }).addTo(map);
+            
+            // Tạo popup với link
+            const popupContent = `
+                <div style="text-align: center; padding: 5px;">
+                    <h3 style="margin: 0 0 5px 0; color: #6c5ce7;">${country.name}</h3>
+                    <p style="margin: 0 0 10px 0; font-size: 0.9em;">Nhấp để khám phá âm nhạc ${country.name}</p>
+                    <a href="${country.link}" class="popup-link" target="_blank">
+                        <i class="fas fa-external-link-alt"></i> Khám phá ngay
+                    </a>
+                </div>
+            `;
+            
+            marker.bindPopup(popupContent);
+            
+            // Sự kiện click mở link trực tiếp
+            marker.on('click', function() {
+                if (country.link && country.link !== `LINK_${country.name.toUpperCase().replace(/\s+/g, '_')}_ÂM_NHẠC`) {
+                    window.open(country.link, '_blank');
+                } else {
+                    alert(`Link khám phá âm nhạc ${country.name} đang được cập nhật. Vui lòng thử lại sau!`);
+                }
+            });
+            
+            // Hiệu ứng hover
+            marker.on('mouseover', function() {
+                this.setStyle({
+                    fillOpacity: 0.9,
+                    weight: 3
+                });
+            });
+            
+            marker.on('mouseout', function() {
+                this.setStyle({
+                    fillOpacity: 0.7,
+                    weight: 2
+                });
+            });
+            
+            markers[code] = marker;
+        });
+
+        // Tìm kiếm quốc gia
+        const searchInput = document.getElementById('search-country');
+        const searchBtn = document.getElementById('search-btn');
+
+        searchBtn.addEventListener('click', performSearch);
+        searchInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') performSearch();
+        });
+
+        function performSearch() {
+            const query = searchInput.value.trim().toLowerCase();
+            if (!query) return;
+            
+            let found = false;
+            
+            // Tìm trong dữ liệu quốc gia
+            for (const [code, country] of Object.entries(countryData)) {
+                if (country.name.toLowerCase().includes(query)) {
+                    // Fly to country
+                    map.flyTo(country.position, 5, {
+                        duration: 1.5
+                    });
+                    
+                    // Mở popup
+                    markers[code].openPopup();
+                    
+                    found = true;
+                    break;
+                }
+            }
+            
+            if (!found) {
+                alert(`Không tìm thấy quốc gia "${query}". Vui lòng thử lại với tên tiếng Anh (Ví dụ: Vietnam, Japan, France).`);
+            }
+        }
+
+        // Thêm hiệu ứng nhấp nháy cho các nốt nhạc
+        const notes = document.querySelectorAll('.note');
+        notes.forEach(note => {
+            setInterval(() => {
+                note.style.opacity = Math.random() * 0.5 + 0.3;
+            }, 1000);
+        });
+
+        // Hiển thị thông báo chào mừng
+        setTimeout(() => {
+            console.log("Khám phá âm nhạc thế giới đã sẵn sàng! Nhấp vào bất kỳ quốc gia nào trên bản đồ để khám phá âm nhạc.");
+        }, 1000);
+    </script>
+</body>
+</html>
